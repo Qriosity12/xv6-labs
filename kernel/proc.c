@@ -292,6 +292,7 @@ fork(void)
   // copy saved user registers.
   *(np->trapframe) = *(p->trapframe);
 
+  np->tracemask = p->tracemask; // 复制 tracemask
   // Cause fork to return 0 in the child.
   np->trapframe->a0 = 0;
 
@@ -653,4 +654,27 @@ procdump(void)
     printf("%d %s %s", p->pid, state, p->name);
     printf("\n");
   }
+}
+
+
+uint64
+nproc(void)
+{
+    struct proc *p;
+    uint64 num = 0;
+
+    for (p = proc; p < &proc[NPROC]; p++)
+    { 
+        // add lock
+        acquire(&p->lock);
+        // if the processes's state is not UNUSED
+        if (p->state != UNUSED)
+        {
+        // the num add one
+        num++;
+        }
+        // release lock
+        release(&p->lock);
+    }
+    return num;
 }
