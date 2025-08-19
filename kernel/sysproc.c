@@ -80,7 +80,37 @@ sys_sleep(void)
 int
 sys_pgaccess(void)
 {
-  // lab pgtbl: your code here.
+  uint64 start, buf;
+  int len;
+  struct proc *p = myproc();
+
+  if(argaddr(0, &start) < 0 || argint(1, &len) < 0 || argaddr(2, &buf) < 0)
+    return -1;
+
+  // 检查参数有效性
+  if(len <= 0 || len > 32) // 假设最多检查32页
+    return -1;
+
+  // 检查用户内存范围
+  if(start >= MAXVA || start + len * PGSIZE >= MAXVA)
+    return -1;
+
+  unsigned int bitmap = 0;
+  for(int i = 0; i < len; i++) {
+    uint64 va = start + i * PGSIZE;
+    pte_t *pte = walk(p->pagetable, va, 0);
+    if(pte == 0 || (*pte & PTE_V) == 0) // 页不存在
+      continue;
+      
+    if(*pte & PTE_A) {
+      bitmap |= (1 << i);
+      *pte &= ~PTE_A; // 清除访问位
+    }
+  }
+
+  if(copyout(p->pagetable, buf, (char*)&bitmap, sizeof(bitmap)) < 0)
+    return -1;
+
   return 0;
 }
 #endif
@@ -107,3 +137,4 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+

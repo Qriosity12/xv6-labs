@@ -81,7 +81,7 @@ pte_t *
 walk(pagetable_t pagetable, uint64 va, int alloc)
 {
   if(va >= MAXVA)
-    panic("walk");
+    panic("walk invalid va");
 
   for(int level = 2; level > 0; level--) {
     pte_t *pte = &pagetable[PX(level, va)];
@@ -431,4 +431,36 @@ copyinstr(pagetable_t pagetable, char *dst, uint64 srcva, uint64 max)
   } else {
     return -1;
   }
+}
+// print page tables lab3-1
+void vmprint(pagetable_t pagetable) {
+    printf("page table %p\n", pagetable);
+    // range top page dir
+    const int PAGE_SIZE = 512;
+    // 遍历最高级页目录
+    for (int i = 0; i < PAGE_SIZE; ++i) {
+        pte_t top_pte = pagetable[i];
+        if (top_pte & PTE_V) {
+            printf("..%d: pte %p pa %p\n", i, top_pte, PTE2PA(top_pte));
+            // this PTE points to a lower-level page table.
+            pagetable_t mid_table = (pagetable_t) PTE2PA(top_pte);
+            // 遍历中间级页目录
+            for (int j = 0; j < PAGE_SIZE; ++j) {
+                pte_t mid_pte = mid_table[j];
+                if (mid_pte & PTE_V) {
+                    printf(".. ..%d: pte %p pa %p\n",
+                        j, mid_pte, PTE2PA(mid_pte));
+                    pagetable_t bot_table = (pagetable_t) PTE2PA(mid_pte);
+                    // 遍历最低级页目录
+                    for (int k = 0; k < PAGE_SIZE; ++k) {
+                        pte_t bot_pte = bot_table[k];
+                        if (bot_pte & PTE_V) {
+                            printf(".. .. ..%d: pte %p pa %p\n",
+                                k, bot_pte, PTE2PA(bot_pte));
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

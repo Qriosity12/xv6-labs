@@ -79,6 +79,13 @@ w_sip(uint64 x)
 #define SIE_SEIE (1L << 9) // external
 #define SIE_STIE (1L << 5) // timer
 #define SIE_SSIE (1L << 1) // software
+#define PTE_V  (1L << 0)  // valid
+#define PTE_R  (1L << 1)  // readable
+#define PTE_W  (1L << 2)  // writable
+#define PTE_X  (1L << 3)  // executable
+#define PTE_U  (1L << 4)  // user can access
+#define PTE_A  (1L << 6)  // accessed
+
 static inline uint64
 r_sie()
 {
