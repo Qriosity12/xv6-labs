@@ -77,10 +77,28 @@ usertrap(void)
     exit(-1);
 
   // give up the CPU if this is a timer interrupt.
-  if(which_dev == 2)
-    yield();
+  if(which_dev == 2){
+    if(p->interval > 0 && p->passedticks >= 0) { // 添加状态检查
+        p->passedticks++;
+        if(p->passedticks >= p->interval) {
+          // 检查是否已经在处理警报（防止重入）
+          if(p->trapframecopy == 0) { // 只有第一次触发时才处理
+            // 保存当前陷阱帧
+            p->trapframecopy = (struct trapframe*)kalloc();
+            *p->trapframecopy = *p->trapframe;
+            
+            // 设置陷阱帧以跳转到处理程序
+            p->trapframe->epc = p->handler;
+            
+            // 禁用进一步警报，直到 sigreturn
+            p->passedticks = -1; // 使用负值表示正在处理
+          }
+        }
+      }
+  }
 
   usertrapret();
+
 }
 
 //

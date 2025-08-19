@@ -121,6 +121,7 @@ panic(char *s)
   printf("panic: ");
   printf(s);
   printf("\n");
+   backtrace();
   panicked = 1; // freeze uart output from other CPUs
   for(;;)
     ;
@@ -131,4 +132,28 @@ printfinit(void)
 {
   initlock(&pr.lock, "pr");
   pr.locking = 1;
+}
+
+void
+backtrace(void)
+{
+  uint64 fp = r_fp();
+  uint64 stack_bottom = PGROUNDDOWN(fp);
+  uint64 stack_top = stack_bottom + PGSIZE;   // PGSIZE 在 xv6 中定义为 4096
+
+  printf("Backtrace:\n");
+  // 简单防护：最多遍历若干层以防万一（可选）
+  int depth = 0;
+  while (fp && fp >= stack_bottom && fp < stack_top && depth < 32) {
+    // 先检查能否安全读取返回地址与上级 fp：简单地假设栈帧按 8 字节对齐
+    uint64 ra = *(uint64*)(fp - 8);
+    uint64 old_fp = *(uint64*)(fp - 16);
+
+    // 打印返回地址（即调用者的 sepc/pc）
+    printf("%p\n", ra);
+
+    // 更新 fp，继续向上
+    fp = old_fp;
+    depth++;
+  }
 }

@@ -92,7 +92,10 @@ struct proc {
   int killed;                  // If non-zero, have been killed
   int xstate;                  // Exit status to be returned to parent's wait
   int pid;                     // Process ID
-
+   int interval;              // 警报间隔（时钟滴答数）
+  uint64 handler;            // 警报处理函数地址
+  int passedticks;           // 经过的时钟滴答数
+  struct trapframe *trapframecopy; 
   // wait_lock must be held when using this:
   struct proc *parent;         // Parent process
 
@@ -105,4 +108,5 @@ struct proc {
   struct file *ofile[NOFILE];  // Open files
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
+
 };
