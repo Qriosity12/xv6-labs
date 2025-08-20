@@ -29,6 +29,38 @@ trapinithart(void)
   w_stvec((uint64)kernelvec);
 }
 
+int
+cowhandler(pagetable_t pagetable, uint64 va)
+{
+    char *mem;
+    if (va >= MAXVA)
+      return -1;
+    pte_t *pte = walk(pagetable, va, 0);
+    if (pte == 0)
+      return -1;
+    // check the PTE
+    if ((*pte & PTE_RSW) == 0 || (*pte & PTE_U) == 0 || (*pte & PTE_V) == 0) {
+      return -1;
+    }
+    if ((mem = kalloc()) == 0) {
+      return -1;
+    }
+    // old physical address
+    uint64 pa = PTE2PA(*pte);
+    // copy old data to new mem
+    memmove((char*)mem, (char*)pa, PGSIZE);
+    // PAY ATTENTION
+    // decrease the reference count of old memory page, because a new page has been allocated
+    kfree((void*)pa);
+    uint flags = PTE_FLAGS(*pte);
+    // set PTE_W to 1, change the address pointed to by PTE to new memory page(mem)
+    *pte = (PA2PTE(mem) | flags | PTE_W);
+    // set PTE_RSW to 0
+    *pte &= ~PTE_RSW;
+    return 0;
+}
+
+
 //
 // handle an interrupt, exception, or system call from user space.
 // called from trampoline.S
@@ -41,30 +73,37 @@ usertrap(void)
   if((r_sstatus() & SSTATUS_SPP) != 0)
     panic("usertrap: not from user mode");
 
-  // send interrupts and exceptions to kerneltrap(),
-  // since we're now in the kernel.
   w_stvec((uint64)kernelvec);
 
   struct proc *p = myproc();
-  
-  // save user program counter.
   p->trapframe->epc = r_sepc();
-  
+
   if(r_scause() == 8){
     // system call
-
     if(p->killed)
       exit(-1);
-
-    // sepc points to the ecall instruction,
-    // but we want to return to the next instruction.
     p->trapframe->epc += 4;
-
-    // an interrupt will change sstatus &c registers,
-    // so don't enable until done with those registers.
     intr_on();
-
     syscall();
+  } else if (r_scause() == 13 || r_scause() == 15) {
+    // 处理所有页面错误：Load page fault (13) 和 Store/AMO page fault (15)
+    uint64 va = r_stval();
+    
+    // 严格检查地址有效性
+    if(va >= p->sz || va < PGSIZE) {
+      p->killed = 1;
+    } else {
+      // 检查是否为COW页面
+      pte_t *pte = walk(p->pagetable, PGROUNDDOWN(va), 0);
+      if(pte && (*pte & PTE_V) && (*pte & PTE_U) && (*pte & PTE_RSW)) {
+        if(cowhandler(p->pagetable, PGROUNDDOWN(va)) < 0) {
+          p->killed = 1;
+        }
+      } else {
+        // 不是COW页面错误，杀死进程
+        p->killed = 1;
+      }
+    }
   } else if((which_dev = devintr()) != 0){
     // ok
   } else {
@@ -76,7 +115,6 @@ usertrap(void)
   if(p->killed)
     exit(-1);
 
-  // give up the CPU if this is a timer interrupt.
   if(which_dev == 2)
     yield();
 
@@ -217,4 +255,3 @@ devintr()
     return 0;
   }
 }
-

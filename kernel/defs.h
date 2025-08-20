@@ -1,3 +1,5 @@
+
+#include "memlayout.h"  // 这行必须存在
 struct buf;
 struct context;
 struct file;
@@ -63,7 +65,11 @@ void            ramdiskrw(struct buf*);
 void*           kalloc(void);
 void            kfree(void *);
 void            kinit(void);
-
+int             get_mem_count(uint64);
+void            mem_count_up(uint64);
+int             mem_count_down(uint64);
+void            mem_count_set_one(uint64);
+extern int useReference[PHYSTOP / PGSIZE];
 // log.c
 void            initlog(int, struct superblock*);
 void            log_write(struct buf*);
@@ -170,7 +176,8 @@ uint64          walkaddr(pagetable_t, uint64);
 int             copyout(pagetable_t, uint64, char *, uint64);
 int             copyin(pagetable_t, char *, uint64, uint64);
 int             copyinstr(pagetable_t, char *, uint64, uint64);
-
+int             cowhandler(pagetable_t, uint64);
+pte_t*          walk(pagetable_t, uint64,int);
 // plic.c
 void            plicinit(void);
 void            plicinithart(void);
@@ -184,3 +191,4 @@ void            virtio_disk_intr(void);
 
 // number of elements in fixed-size array
 #define NELEM(x) (sizeof(x)/sizeof((x)[0]))
+
